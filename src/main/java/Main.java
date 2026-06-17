@@ -1,5 +1,5 @@
 import java.util.Scanner;
-
+import java.io.File;
 public class Main {
     public static void main(String[] args) throws Exception {
         // TODO: Uncomment the code below to pass the first stage
@@ -15,7 +15,24 @@ public class Main {
                 if(cmd.equals("exit") || cmd.equals("type") || cmd.equals("echo")){
                     System.out.println(cmd + " is a shell builtin");
                 }else{
-                    System.out.println(cmd + ": not found");
+                    String path = System.getenv("PATH");
+                    String[] directories = path.split(File.pathSeparator);
+
+                    boolean found = false;
+
+                    for(String dir : directories){
+
+                        File file = new File(dir, cmd);
+                        if(file.exists() && file.isFile() && file.canExecute()){
+                            System.out.println(file.getAbsolutePath());
+                            found = true;
+                            break;
+
+                        }
+                    }
+                    if(!found){
+                        System.out.println(cmd + ": not found");
+                    }
                 }
             }else if(input.startsWith("echo ")){
                 System.out.println(input.substring(5));
