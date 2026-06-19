@@ -20,19 +20,19 @@ public class Main {
     public static String[] tokenize(String input){
         ArrayList<String> tokens = new ArrayList<>();
         StringBuilder current = new StringBuilder();
-        boolean inSingleQuote = false;
+        char quoteChar = 0;
 
         for(int i = 0; i < input.length(); i++){
             char c = input.charAt(i);
-            if(inSingleQuote){
-                if(c == '\''){
-                    inSingleQuote = false;
+            if(quoteChar != 0){
+                if(c == quoteChar){
+                    quoteChar = 0;
                 } else {
                     current.append(c);
                 }
             } else {
-                if(c == '\''){
-                    inSingleQuote = true;
+                if(c == '\'' || c == '"'){
+                    quoteChar = c;
                 } else if(Character.isWhitespace(c)){
                     if(current.length() > 0){
                         tokens.add(current.toString());
