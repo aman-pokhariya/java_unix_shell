@@ -43,7 +43,11 @@ public class Main {
                     dir = new File(System.getProperty("user.dir"), target);
                 }
                 if(dir.exists() && dir.isDirectory()){
-                    System.setProperty("user.dir", dir.getAbsolutePath());
+                    try {
+                        System.setProperty("user.dir", dir.getCanonicalPath());
+                    } catch (java.io.IOException e) {
+                        System.out.println("cd: " + target + ": No such file or directory");
+                    }
                 } else {
                     System.out.println("cd: " + target + ": No such file or directory");
                 }
