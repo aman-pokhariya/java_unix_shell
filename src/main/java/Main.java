@@ -27,7 +27,7 @@ public class Main {
                 System.out.println(System.getProperty("user.dir"));
             }else if(input.startsWith("type ")){
                 String cmd = input.substring(5);
-                if(cmd.equals("exit") || cmd.equals("type") || cmd.equals("echo")){
+                if(cmd.equals("exit") || cmd.equals("type") || cmd.equals("echo") || cmd.equals("pwd")){
                     System.out.println(cmd + " is a shell builtin");
                 }else if(getExecutable(cmd) != null){
                     System.out.println(cmd + " is " + getExecutable(cmd).getAbsolutePath());
