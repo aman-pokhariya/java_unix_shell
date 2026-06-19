@@ -23,6 +23,8 @@ public class Main {
             String input = sc.nextLine();
             if(input.equals("exit")){
                 break;
+            }else if(input.equals("pwd")){
+                System.out.println(System.getProperty("user.dir"));
             }else if(input.startsWith("type ")){
                 String cmd = input.substring(5);
                 if(cmd.equals("exit") || cmd.equals("type") || cmd.equals("echo")){
