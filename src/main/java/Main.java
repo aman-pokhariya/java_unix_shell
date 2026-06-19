@@ -36,6 +36,17 @@ public class Main {
                 }
             }else if(input.startsWith("echo ")){
                 System.out.println(input.substring(5));
+            }else if(input.startsWith("cd ")){
+                String target = input.substring(3);
+                File dir = new File(target);
+                if(!dir.isAbsolute()){
+                    dir = new File(System.getProperty("user.dir"), target);
+                }
+                if(dir.exists() && dir.isDirectory()){
+                    System.setProperty("user.dir", dir.getAbsolutePath());
+                } else {
+                    System.out.println("cd: " + target + ": No such file or directory");
+                }
             }else{
                 String cmd = input.split(" ")[0];
                 if(getExecutable(cmd) != null){
