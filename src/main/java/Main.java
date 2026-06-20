@@ -52,6 +52,106 @@ public class Main {
         return maxJobNumber + 1;
     }
 
+    public static boolean containsPipe(String[] tokens){
+        for(String t : tokens){
+            if(t.equals("|")){
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static ArrayList<String[]> splitByPipe(String[] tokens){
+        ArrayList<String[]> segments = new ArrayList<>();
+        ArrayList<String> currentSegment = new ArrayList<>();
+        for(String t : tokens){
+            if(t.equals("|")){
+                if(!currentSegment.isEmpty()){
+                    segments.add(currentSegment.toArray(new String[0]));
+                    currentSegment.clear();
+                }
+            } else {
+                currentSegment.add(t);
+            }
+        }
+        if(!currentSegment.isEmpty()){
+            segments.add(currentSegment.toArray(new String[0]));
+        }
+        return segments;
+    }
+
+    public static void executePipeline(ArrayList<String[]> segments, boolean background) throws Exception {
+        ArrayList<Process> processes = new ArrayList<>();
+        
+        // Create all processes
+        for(int i = 0; i < segments.size(); i++){
+            String[] segmentTokens = segments.get(i);
+            ParsedCommand pc = new ParsedCommand(segmentTokens);
+            
+            if(pc.command.length == 0) continue;
+            if(getExecutable(pc.command[0]) == null) return;
+            
+            ProcessBuilder pb = new ProcessBuilder(pc.command);
+            pb.directory(new File(System.getProperty("user.dir")));
+            
+            // First command: inherit stdin from shell
+            if(i == 0){
+                pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
+            }
+            
+            // Last command: handle output redirection or inherit stdout
+            if(i == segments.size() - 1){
+                ParsedCommand lastPc = new ParsedCommand(segments.get(i));
+                if(lastPc.outputFile != null){
+                    if(lastPc.appendOutput){
+                        pb.redirectOutput(ProcessBuilder.Redirect.appendTo(new File(lastPc.outputFile)));
+                    } else {
+                        pb.redirectOutput(new File(lastPc.outputFile));
+                    }
+                } else {
+                    pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                }
+                if(lastPc.errorFile != null){
+                    if(lastPc.appendError){
+                        pb.redirectError(ProcessBuilder.Redirect.appendTo(new File(lastPc.errorFile)));
+                    } else {
+                        pb.redirectError(new File(lastPc.errorFile));
+                    }
+                } else {
+                    pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                }
+            } else {
+                // Middle commands: pipe stdout to next, inherit stderr
+                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+            }
+            
+            Process process = pb.start();
+            processes.add(process);
+        }
+        
+        // Connect process streams
+        for(int i = 0; i < processes.size() - 1; i++){
+            Process current = processes.get(i);
+            Process next = processes.get(i + 1);
+            
+            // Pipe stdout of current to stdin of next
+            Thread pipeThread = new Thread(() -> {
+                try {
+                    current.getInputStream().transferTo(next.getOutputStream());
+                    next.getOutputStream().close();
+                } catch (Exception e) {}
+            });
+            pipeThread.start();
+        }
+        
+        // Wait for all processes to complete (for foreground)
+        if(!background){
+            for(Process p : processes){
+                p.waitFor();
+            }
+        }
+    }
+
     public static String[] tokenize(String input){
         ArrayList<String> tokens = new ArrayList<>();
         StringBuilder current = new StringBuilder();
@@ -271,6 +371,22 @@ public class Main {
                 }
             } else if(cmd.equals("jobs")){
                 reapJobs(true);
+            
+            } else if(containsPipe(tokens)){
+                // Handle pipeline
+                boolean background = false;
+                if(tokens.length > 0 && tokens[tokens.length - 1].equals("&")){
+                    background = true;
+                    tokens = Arrays.copyOf(tokens, tokens.length - 1);
+                }
+                ArrayList<String[]> segments = splitByPipe(tokens);
+                if(!segments.isEmpty()){
+                    try {
+                        executePipeline(segments, background);
+                    } catch (Exception e) {
+                        System.out.println("Error executing pipeline: " + e.getMessage());
+                    }
+                }
             
             } else {
                 ParsedCommand pc = new ParsedCommand(tokens);
