@@ -261,9 +261,15 @@ public class Main {
                 for(int i = 0; i < alive.size(); i++){
                     Job job = alive.get(i);
                     String marker;
-                    if(i == alive.size() - 1) marker = "+";
-                    else if(i == alive.size() - 2) marker = "-";
-                    else marker = " ";
+                    if(alive.size() == 1){
+                        marker = " ";
+                    } else if(i == alive.size() - 1){
+                        marker = "+";
+                    } else if(i == alive.size() - 2){
+                        marker = "-";
+                    } else {
+                        marker = " ";
+                    }
                     String statusField = String.format("%-24s", "Running");
                     System.out.println("[" + job.jobNumber + "]" + marker + "  " + statusField + job.command);
                 }
