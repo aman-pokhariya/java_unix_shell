@@ -137,7 +137,7 @@ public class Main {
                     continue;
                 }
                 String target = tokens[1];
-                if(target.equals("exit") || target.equals("type") || target.equals("echo") || target.equals("pwd")){
+                if(target.equals("exit") || target.equals("type") || target.equals("echo") || target.equals("pwd") || target.equals("cd") || target.equals("jobs")){
                     System.out.println(target + " is a shell builtin");
                 }else if(getExecutable(target) != null){
                     System.out.println(target + " is " + getExecutable(target).getAbsolutePath());
@@ -198,6 +198,8 @@ public class Main {
                 } else {
                     System.out.println("cd: " + target + ": No such file or directory");
                 }
+            } else if(cmd.equals("jobs")){
+                // Empty implementation - will be filled in later
             } else {
                 ParsedCommand pc = new ParsedCommand(tokens);
                 if(pc.command.length == 0){
