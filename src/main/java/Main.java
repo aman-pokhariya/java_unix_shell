@@ -253,18 +253,21 @@ public class Main {
                     System.out.println("cd: " + target + ": No such file or directory");
                 }
             } else if(cmd.equals("jobs")){
-                // Reap completed jobs first and print Done entries
-                reapAndPrintDone();
-                // Now list remaining running jobs
-                for(int i = 0; i < jobs.size(); i++){
-                    Job job = jobs.get(i);
+                // List only currently alive background jobs (do not reap here)
+                ArrayList<Job> alive = new ArrayList<>();
+                for(Job j : jobs){
+                    if(j.process.isAlive()) alive.add(j);
+                }
+                for(int i = 0; i < alive.size(); i++){
+                    Job job = alive.get(i);
                     String marker;
-                    if(i == jobs.size() - 1) marker = "+";
-                    else if(i == jobs.size() - 2) marker = "-";
+                    if(i == alive.size() - 1) marker = "+";
+                    else if(i == alive.size() - 2) marker = "-";
                     else marker = " ";
                     String statusField = String.format("%-24s", "Running");
                     System.out.println("[" + job.jobNumber + "]" + marker + "  " + statusField + job.command);
                 }
+            
             } else {
                 ParsedCommand pc = new ParsedCommand(tokens);
                 if(pc.command.length == 0){
