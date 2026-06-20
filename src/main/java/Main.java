@@ -2,6 +2,9 @@ import java.util.Scanner;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.io.FileWriter;
+import java.io.BufferedWriter;
+
 public class Main {
     public static File getExecutable(String cmd){
         String path = System.getenv("PATH");
@@ -64,6 +67,29 @@ public class Main {
         return tokens.toArray(new String[0]);
     }
 
+    static class ParsedCommand {
+        String[] command;
+        String outputFile;
+
+        ParsedCommand(String[] tokens){
+            ArrayList<String> cmdTokens = new ArrayList<>();
+            this.outputFile = null;
+
+            for(int i = 0; i < tokens.length; i++){
+                if(tokens[i].equals(">")){
+                    if(i + 1 < tokens.length){
+                        this.outputFile = tokens[i + 1];
+                    }
+                    break;
+                } else {
+                    cmdTokens.add(tokens[i]);
+                }
+            }
+
+            this.command = cmdTokens.toArray(new String[0]);
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         // TODO: Uncomment the code below to pass the first stage
         Scanner sc = new Scanner(System.in);
@@ -94,8 +120,20 @@ public class Main {
                     System.out.println(target + ": not found");
                 }
             } else if(cmd.equals("echo")){
-                String output = String.join(" ", Arrays.copyOfRange(tokens, 1, tokens.length));
-                System.out.println(output);
+                ParsedCommand pc = new ParsedCommand(tokens);
+                String output = String.join(" ", Arrays.copyOfRange(pc.command, 1, pc.command.length));
+                
+                if(pc.outputFile != null){
+                    try(FileWriter fw = new FileWriter(pc.outputFile);
+                        BufferedWriter bw = new BufferedWriter(fw)){
+                        bw.write(output);
+                        bw.newLine();
+                    } catch (java.io.IOException e){
+                        System.out.println("Error writing to file: " + e.getMessage());
+                    }
+                } else {
+                    System.out.println(output);
+                }
             } else if(cmd.equals("cd")){
                 if(tokens.length < 2){
                     continue;
@@ -126,8 +164,20 @@ public class Main {
                     System.out.println("cd: " + target + ": No such file or directory");
                 }
             } else {
-                if(getExecutable(cmd) != null){
-                    Process process = Runtime.getRuntime().exec(tokens, null, new File(System.getProperty("user.dir")));
+                ParsedCommand pc = new ParsedCommand(tokens);
+                if(pc.command.length == 0){
+                    continue;
+                }
+                
+                if(getExecutable(pc.command[0]) != null){
+                    ProcessBuilder pb = new ProcessBuilder(pc.command);
+                    pb.directory(new File(System.getProperty("user.dir")));
+                    
+                    if(pc.outputFile != null){
+                        pb.redirectOutput(new File(pc.outputFile));
+                    }
+                    
+                    Process process = pb.start();
                     process.getInputStream().transferTo(System.out);
                     process.waitFor();
                 }else{
