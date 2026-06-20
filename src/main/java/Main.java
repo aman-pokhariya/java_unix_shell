@@ -88,6 +88,42 @@ public class Main {
         p.waitFor();
     }
 
+    public static void executePipeline(ArrayList<String[]> segments, boolean background)
+        throws IOException, InterruptedException {
+        if(segments == null || segments.isEmpty()){
+            return;
+        }
+
+        ArrayList<String> renderedSegments = new ArrayList<>();
+        for(String[] segment : segments){
+            if(segment != null && segment.length > 0){
+                renderedSegments.add(String.join(" ", segment));
+            }
+        }
+        if(renderedSegments.isEmpty()){
+            return;
+        }
+
+        String pipelineCommand = String.join(" | ", renderedSegments);
+        ProcessBuilder pb = new ProcessBuilder("sh", "-c", pipelineCommand);
+        pb.directory(new File(System.getProperty("user.dir")));
+
+        if(background){
+            pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+            pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+            Process process = pb.start();
+
+            int jobNumber = getNextJobNumber();
+            long pid = process.pid();
+            jobs.add(new Job(jobNumber, pid, pipelineCommand + " &", "Running", process));
+            System.out.println("[" + jobNumber + "] " + pid);
+        } else {
+            pb.inheritIO();
+            Process process = pb.start();
+            process.waitFor();
+        }
+    }
+
     public static String[] tokenize(String input){
         ArrayList<String> tokens = new ArrayList<>();
         StringBuilder current = new StringBuilder();
