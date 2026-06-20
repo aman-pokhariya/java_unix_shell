@@ -8,6 +8,8 @@ import java.io.FileOutputStream;
 import java.io.OutputStream;
 
 public class Main {
+    static int nextJobNumber = 1;
+
     public static File getExecutable(String cmd){
         String path = System.getenv("PATH");
         String[] directories = path.split(File.pathSeparator);
@@ -75,39 +77,52 @@ public class Main {
         String errorFile;
         boolean appendOutput = false;
         boolean appendError = false;
+        boolean background = false;
 
         ParsedCommand(String[] tokens){
+            ArrayList<String> tmpTokens = new ArrayList<>();
+            for(String t : tokens){
+                tmpTokens.add(t);
+            }
+            
+            // Check for & at the end
+            if(tmpTokens.size() > 0 && tmpTokens.get(tmpTokens.size() - 1).equals("&")){
+                this.background = true;
+                tmpTokens.remove(tmpTokens.size() - 1);
+            }
+            
             ArrayList<String> cmdTokens = new ArrayList<>();
             this.outputFile = null;
             this.errorFile = null;
 
-            for(int i = 0; i < tokens.length; i++){
-                if(tokens[i].equals(">") || tokens[i].equals("1>")){
-                    if(i + 1 < tokens.length){
-                        this.outputFile = tokens[i + 1];
+            for(int i = 0; i < tmpTokens.size(); i++){
+                String token = tmpTokens.get(i);
+                if(token.equals(">") || token.equals("1>")){
+                    if(i + 1 < tmpTokens.size()){
+                        this.outputFile = tmpTokens.get(i + 1);
                         this.appendOutput = false;
                         i++;
                     }
-                } else if(tokens[i].equals(">>") || tokens[i].equals("1>>")){
-                    if(i + 1 < tokens.length){
-                        this.outputFile = tokens[i + 1];
+                } else if(token.equals(">>") || token.equals("1>>")){
+                    if(i + 1 < tmpTokens.size()){
+                        this.outputFile = tmpTokens.get(i + 1);
                         this.appendOutput = true;
                         i++;
                     }
-                } else if(tokens[i].equals("2>")){
-                    if(i + 1 < tokens.length){
-                        this.errorFile = tokens[i + 1];
+                } else if(token.equals("2>")){
+                    if(i + 1 < tmpTokens.size()){
+                        this.errorFile = tmpTokens.get(i + 1);
                         this.appendError = false;
                         i++;
                     }
-                } else if(tokens[i].equals("2>>")){
-                    if(i + 1 < tokens.length){
-                        this.errorFile = tokens[i + 1];
+                } else if(token.equals("2>>")){
+                    if(i + 1 < tmpTokens.size()){
+                        this.errorFile = tmpTokens.get(i + 1);
                         this.appendError = true;
                         i++;
                     }
                 } else {
-                    cmdTokens.add(tokens[i]);
+                    cmdTokens.add(token);
                 }
             }
 
@@ -210,40 +225,60 @@ public class Main {
                     ProcessBuilder pb = new ProcessBuilder(pc.command);
                     pb.directory(new File(System.getProperty("user.dir")));
                     
+                    // Apply output redirection
+                    if(pc.outputFile != null){
+                        File outFile = new File(pc.outputFile);
+                        if(pc.appendOutput){
+                            pb.redirectOutput(ProcessBuilder.Redirect.appendTo(outFile));
+                        } else {
+                            pb.redirectOutput(ProcessBuilder.Redirect.to(outFile));
+                        }
+                    }
+                    
+                    // Apply error redirection
+                    if(pc.errorFile != null){
+                        File errFile = new File(pc.errorFile);
+                        if(pc.appendError){
+                            pb.redirectError(ProcessBuilder.Redirect.appendTo(errFile));
+                        } else {
+                            pb.redirectError(ProcessBuilder.Redirect.to(errFile));
+                        }
+                    }
+                    
                     Process process = pb.start();
                     
-                    // Handle stdout (redirect to file if needed)
-                    Thread outThread = new Thread(() -> {
-                        try {
-                            OutputStream out = pc.outputFile != null ? 
-                                new FileOutputStream(pc.outputFile, pc.appendOutput) : System.out;
-                            process.getInputStream().transferTo(out);
-                            if(pc.outputFile != null){
-                                out.close();
-                            }
-                        } catch (Exception e) {}
-                    });
-                    
-                    // Handle stderr (redirect to file if 2>, otherwise to stdout)
-                    Thread errThread = new Thread(() -> {
-                        try {
-                            OutputStream err = pc.errorFile != null ? 
-                                new FileOutputStream(pc.errorFile, pc.appendError) : System.out;
-                            process.getErrorStream().transferTo(err);
-                            if(pc.errorFile != null){
-                                err.close();
-                            }
-                        } catch (Exception e) {}
-                    });
-                    
-                    outThread.start();
-                    errThread.start();
-                    
-                    process.waitFor();
-                    try {
-                        outThread.join();
-                        errThread.join();
-                    } catch (InterruptedException e) {}
+                    if(pc.background){
+                        int jobNumber = nextJobNumber++;
+                        long pid = process.pid();
+                        System.out.println("[" + jobNumber + "] " + pid);
+                    } else {
+                        // For foreground, handle output streams for real-time display if not redirected
+                        if(pc.outputFile == null){
+                            Thread outThread = new Thread(() -> {
+                                try {
+                                    process.getInputStream().transferTo(System.out);
+                                } catch (Exception e) {}
+                            });
+                            outThread.start();
+                            try {
+                                outThread.join();
+                            } catch (InterruptedException e) {}
+                        }
+                        
+                        if(pc.errorFile == null){
+                            Thread errThread = new Thread(() -> {
+                                try {
+                                    process.getErrorStream().transferTo(System.out);
+                                } catch (Exception e) {}
+                            });
+                            errThread.start();
+                            try {
+                                errThread.join();
+                            } catch (InterruptedException e) {}
+                        }
+                        
+                        process.waitFor();
+                    }
                 }else{
                     System.out.println(input + ": command not found");
                 }
