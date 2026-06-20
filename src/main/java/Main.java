@@ -8,7 +8,6 @@ import java.io.FileOutputStream;
 import java.io.OutputStream;
 
 public class Main {
-    static int nextJobNumber = 1;
     static ArrayList<Job> jobs = new ArrayList<>();
 
     static class Job {
@@ -38,6 +37,19 @@ public class Main {
             }       
         }
         return null;
+    }
+
+    public static int getNextJobNumber(){
+        if(jobs.isEmpty()){
+            return 1;
+        }
+        int maxJobNumber = 0;
+        for(Job job : jobs){
+            if(job.jobNumber > maxJobNumber){
+                maxJobNumber = job.jobNumber;
+            }
+        }
+        return maxJobNumber + 1;
     }
 
     public static String[] tokenize(String input){
@@ -303,7 +315,7 @@ public class Main {
                     Process process = pb.start();
                     
                     if(pc.background){
-                        int jobNumber = nextJobNumber++;
+                        int jobNumber = getNextJobNumber();
                         long pid = process.pid();
                         // build command string for jobs listing
                         String cmdStr = String.join(" ", pc.command);
