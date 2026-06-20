@@ -146,28 +146,31 @@ public class Main {
         }
     }
 
-    // Reap completed jobs and optionally print Done lines (removes jobs from table)
-    public static void reapJobs(boolean printDone){
-        ArrayList<Job> snapshot = new ArrayList<>(jobs);
-        ArrayList<Job> toRemove = new ArrayList<>();
-        for(int i = 0; i < snapshot.size(); i++){
-            Job job = snapshot.get(i);
-            if(job.process.isAlive()) continue;
-            if(printDone){
-                String marker;
-                if(i == snapshot.size() - 1) marker = "+";
-                else if(i == snapshot.size() - 2) marker = "-";
-                else marker = " ";
-                String statusField = String.format("%-24s", "Done");
+    // Reap completed jobs and optionally print active jobs while removing terminated jobs.
+    public static void reapJobs(boolean printActive){
+        ArrayList<Job> activeJobs = new ArrayList<>();
+        for(int i = 0; i < jobs.size(); i++){
+            Job job = jobs.get(i);
+            String marker;
+            if(i == jobs.size() - 1) marker = "+";
+            else if(i == jobs.size() - 2) marker = "-";
+            else marker = " ";
+
+            if(!job.process.isAlive()){
+                job.status = "Done";
+                String statusField = String.format("%-24s", job.status);
                 String cmdStr = job.command;
                 if(cmdStr.endsWith(" &")) cmdStr = cmdStr.substring(0, cmdStr.length() - 2);
                 System.out.println("[" + job.jobNumber + "]" + marker + "  " + statusField + cmdStr);
+            } else {
+                if(printActive){
+                    String statusField = String.format("%-24s", job.status);
+                    System.out.println("[" + job.jobNumber + "]" + marker + "  " + statusField + job.command);
+                }
+                activeJobs.add(job);
             }
-            toRemove.add(job);
         }
-        for(Job r : toRemove){
-            jobs.remove(r);
-        }
+        jobs = activeJobs;
     }
 
     public static void main(String[] args) throws Exception {
@@ -255,25 +258,7 @@ public class Main {
                     System.out.println("cd: " + target + ": No such file or directory");
                 }
             } else if(cmd.equals("jobs")){
-                reapJobs(false);
-                // List only currently alive background jobs
-                ArrayList<Job> alive = new ArrayList<>();
-                for(Job j : jobs){
-                    if(j.process.isAlive()) alive.add(j);
-                }
-                for(int i = 0; i < alive.size(); i++){
-                    Job job = alive.get(i);
-                    String marker;
-                    if(i == alive.size() - 1){
-                        marker = "+";
-                    } else if(alive.size() > 2 && i == alive.size() - 2){
-                        marker = "-";
-                    } else {
-                        marker = " ";
-                    }
-                    String statusField = String.format("%-24s", "Running");
-                    System.out.println("[" + job.jobNumber + "]" + marker + "  " + statusField + job.command);
-                }
+                reapJobs(true);
             
             } else {
                 ParsedCommand pc = new ParsedCommand(tokens);
