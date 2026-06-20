@@ -73,6 +73,7 @@ public class Main {
         String[] command;
         String outputFile;
         String errorFile;
+        boolean appendOutput = false;
 
         ParsedCommand(String[] tokens){
             ArrayList<String> cmdTokens = new ArrayList<>();
@@ -83,6 +84,13 @@ public class Main {
                 if(tokens[i].equals(">") || tokens[i].equals("1>")){
                     if(i + 1 < tokens.length){
                         this.outputFile = tokens[i + 1];
+                        this.appendOutput = false;
+                        i++;
+                    }
+                } else if(tokens[i].equals(">>") || tokens[i].equals("1>>")){
+                    if(i + 1 < tokens.length){
+                        this.outputFile = tokens[i + 1];
+                        this.appendOutput = true;
                         i++;
                     }
                 } else if(tokens[i].equals("2>")){
@@ -133,7 +141,7 @@ public class Main {
                 String output = String.join(" ", Arrays.copyOfRange(pc.command, 1, pc.command.length));
                 
                 if(pc.outputFile != null){
-                    try(FileWriter fw = new FileWriter(pc.outputFile);
+                    try(FileWriter fw = new FileWriter(pc.outputFile, pc.appendOutput);
                         BufferedWriter bw = new BufferedWriter(fw)){
                         bw.write(output);
                         bw.newLine();
@@ -198,7 +206,7 @@ public class Main {
                     Thread outThread = new Thread(() -> {
                         try {
                             OutputStream out = pc.outputFile != null ? 
-                                new FileOutputStream(pc.outputFile) : System.out;
+                                new FileOutputStream(pc.outputFile, pc.appendOutput) : System.out;
                             process.getInputStream().transferTo(out);
                             if(pc.outputFile != null){
                                 out.close();
