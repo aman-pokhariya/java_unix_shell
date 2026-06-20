@@ -250,10 +250,10 @@ public class Main {
                         try {
                             int exitCode = job.process.exitValue();
                             String statusField = String.format("%-24s", "Done");
-                            String cmd = job.command;
+                            String cmdStr = job.command;
                             // remove trailing & if present
-                            if(cmd.endsWith(" &")) cmd = cmd.substring(0, cmd.length() - 2);
-                            System.out.println("[" + job.jobNumber + "]" + marker + "  " + statusField + cmd);
+                            if(cmdStr.endsWith(" &")) cmdStr = cmdStr.substring(0, cmdStr.length() - 2);
+                            System.out.println("[" + job.jobNumber + "]" + marker + "  " + statusField + cmdStr);
                             toRemove.add(job);
                         } catch (IllegalThreadStateException e) {
                             // still running; shouldn't happen because isAlive was false, ignore
