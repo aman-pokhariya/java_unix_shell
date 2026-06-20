@@ -1,5 +1,6 @@
 import java.util.Scanner;
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.io.FileWriter;
@@ -80,81 +81,11 @@ public class Main {
         return segments;
     }
 
-    public static void executePipeline(ArrayList<String[]> segments, boolean background) throws Exception {
-        ArrayList<Process> processes = new ArrayList<>();
-        
-        // Create all processes
-        for(int i = 0; i < segments.size(); i++){
-            String[] segmentTokens = segments.get(i);
-            ParsedCommand pc = new ParsedCommand(segmentTokens);
-            
-            if(pc.command.length == 0) continue;
-            if(getExecutable(pc.command[0]) == null) return;
-            
-            ProcessBuilder pb = new ProcessBuilder(pc.command);
-            pb.directory(new File(System.getProperty("user.dir")));
-            
-            // First process: inherit stdin and stderr
-            if(i == 0){
-                pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
-                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
-            } else {
-                // Other processes: inherit stderr only
-                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
-            }
-            // All processes: default stdout/stdin (pipes)
-            
-            Process process = pb.start();
-            processes.add(process);
-        }
-        
-        if(processes.isEmpty()) return;
-        
-        // Connect process streams with threads
-        ArrayList<Thread> ioThreads = new ArrayList<>();
-        
-        // Connect output of each process to input of next
-        for(int i = 0; i < processes.size() - 1; i++){
-            Process current = processes.get(i);
-            Process next = processes.get(i + 1);
-            
-            Thread pipeThread = new Thread(() -> {
-                try {
-                    current.getInputStream().transferTo(next.getOutputStream());
-                    next.getOutputStream().close();
-                } catch (Exception e) {}
-            });
-            pipeThread.start();
-            ioThreads.add(pipeThread);
-        }
-        
-        // Read final process output to stdout
-        if(!processes.isEmpty()){
-            Process lastProcess = processes.get(processes.size() - 1);
-            Thread outputThread = new Thread(() -> {
-                try {
-                    lastProcess.getInputStream().transferTo(System.out);
-                } catch (Exception e) {}
-            });
-            outputThread.start();
-            ioThreads.add(outputThread);
-        }
-        
-        // Wait for completion
-        if(!background){
-            // Wait for all IO threads to complete
-            for(Thread t : ioThreads){
-                try {
-                    t.join();
-                } catch (InterruptedException e) {}
-            }
-            // Wait for all processes
-            for(Process p : processes){
-                try {
-                    p.waitFor();
-                } catch (InterruptedException e) {}
-            }
-        }
+    public static void runPipeline(String line) throws IOException, InterruptedException {
+        ProcessBuilder pb = new ProcessBuilder("sh", "-c", line);
+        pb.inheritIO();
+        Process p = pb.start();
+        p.waitFor();
     }
 
     public static String[] tokenize(String input){
@@ -298,6 +229,15 @@ public class Main {
             reapJobs(false);
             System.out.print("$ ");
             String input = sc.nextLine();
+            if(input.contains("|")){
+                try{
+                    runPipeline(input);
+                } catch(Exception e){
+                    System.out.println("Error executing pipeline: " + e.getMessage());
+                }
+                continue;
+            }
+
             String[] tokens = tokenize(input);
             if(tokens.length == 0){
                 continue;
