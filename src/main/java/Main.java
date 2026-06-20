@@ -9,6 +9,20 @@ import java.io.OutputStream;
 
 public class Main {
     static int nextJobNumber = 1;
+    static ArrayList<Job> jobs = new ArrayList<>();
+
+    static class Job {
+        int jobNumber;
+        long pid;
+        String command;
+        String status;
+        Job(int jobNumber, long pid, String command, String status){
+            this.jobNumber = jobNumber;
+            this.pid = pid;
+            this.command = command;
+            this.status = status;
+        }
+    }
 
     public static File getExecutable(String cmd){
         String path = System.getenv("PATH");
@@ -214,7 +228,14 @@ public class Main {
                     System.out.println("cd: " + target + ": No such file or directory");
                 }
             } else if(cmd.equals("jobs")){
-                // Empty implementation - will be filled in later
+                // List running background jobs
+                for(int i = 0; i < jobs.size(); i++){
+                    Job job = jobs.get(i);
+                    if(!"Running".equals(job.status)) continue;
+                    String marker = (i == jobs.size() - 1) ? "+" : " ";
+                    String statusField = String.format("%-24s", job.status);
+                    System.out.println("[" + job.jobNumber + "]" + marker + "  " + statusField + job.command);
+                }
             } else {
                 ParsedCommand pc = new ParsedCommand(tokens);
                 if(pc.command.length == 0){
@@ -260,6 +281,11 @@ public class Main {
                     if(pc.background){
                         int jobNumber = nextJobNumber++;
                         long pid = process.pid();
+                        // build command string for jobs listing
+                        String cmdStr = String.join(" ", pc.command);
+                        if(!cmdStr.isEmpty()) cmdStr = cmdStr + " &";
+                        Job job = new Job(jobNumber, pid, cmdStr, "Running");
+                        jobs.add(job);
                         System.out.println("[" + jobNumber + "] " + pid);
                     } else {
                         // For foreground, handle output streams for real-time display if not redirected
