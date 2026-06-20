@@ -438,6 +438,24 @@ public class Main {
                 continue;
             }
 
+            if(containsPipe(tokens)){
+                boolean background = false;
+                if(tokens[tokens.length - 1].equals("&")){
+                    background = true;
+                    tokens = Arrays.copyOf(tokens, tokens.length - 1);
+                }
+
+                ArrayList<String[]> segments = splitByPipe(tokens);
+                if(!segments.isEmpty()){
+                    try {
+                        executePipeline(segments, background);
+                    } catch (Exception e) {
+                        System.out.println("Error executing pipeline: " + e.getMessage());
+                    }
+                }
+                continue;
+            }
+
             String cmd = tokens[0];
             if(cmd.equals("exit")){
                 break;
@@ -505,23 +523,6 @@ public class Main {
                 }
             } else if(cmd.equals("jobs")){
                 reapJobs(true);
-            
-            } else if(containsPipe(tokens)){
-                // Handle pipeline
-                boolean background = false;
-                if(tokens.length > 0 && tokens[tokens.length - 1].equals("&")){
-                    background = true;
-                    tokens = Arrays.copyOf(tokens, tokens.length - 1);
-                }
-                ArrayList<String[]> segments = splitByPipe(tokens);
-                if(!segments.isEmpty()){
-                    try {
-                        executePipeline(segments, background);
-                    } catch (Exception e) {
-                        System.out.println("Error executing pipeline: " + e.getMessage());
-                    }
-                }
-            
             } else {
                 ParsedCommand pc = new ParsedCommand(tokens);
                 if(pc.command.length == 0){
