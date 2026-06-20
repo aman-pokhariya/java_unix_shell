@@ -72,17 +72,24 @@ public class Main {
     static class ParsedCommand {
         String[] command;
         String outputFile;
+        String errorFile;
 
         ParsedCommand(String[] tokens){
             ArrayList<String> cmdTokens = new ArrayList<>();
             this.outputFile = null;
+            this.errorFile = null;
 
             for(int i = 0; i < tokens.length; i++){
                 if(tokens[i].equals(">") || tokens[i].equals("1>")){
                     if(i + 1 < tokens.length){
                         this.outputFile = tokens[i + 1];
+                        i++;
                     }
-                    break;
+                } else if(tokens[i].equals("2>")){
+                    if(i + 1 < tokens.length){
+                        this.errorFile = tokens[i + 1];
+                        i++;
+                    }
                 } else {
                     cmdTokens.add(tokens[i]);
                 }
@@ -189,10 +196,15 @@ public class Main {
                         } catch (Exception e) {}
                     });
                     
-                    // Handle stderr (always to stdout)
+                    // Handle stderr (redirect to file if 2>, otherwise to stdout)
                     Thread errThread = new Thread(() -> {
                         try {
-                            process.getErrorStream().transferTo(System.out);
+                            OutputStream err = pc.errorFile != null ? 
+                                new FileOutputStream(pc.errorFile) : System.out;
+                            process.getErrorStream().transferTo(err);
+                            if(pc.errorFile != null){
+                                err.close();
+                            }
                         } catch (Exception e) {}
                     });
                     
