@@ -232,7 +232,10 @@ public class Main {
                 for(int i = 0; i < jobs.size(); i++){
                     Job job = jobs.get(i);
                     if(!"Running".equals(job.status)) continue;
-                    String marker = (i == jobs.size() - 1) ? "+" : " ";
+                    String marker;
+                    if(i == jobs.size() - 1) marker = "+";
+                    else if(i == jobs.size() - 2) marker = "-";
+                    else marker = " ";
                     String statusField = String.format("%-24s", job.status);
                     System.out.println("[" + job.jobNumber + "]" + marker + "  " + statusField + job.command);
                 }
