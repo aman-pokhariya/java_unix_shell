@@ -94,47 +94,30 @@ public class Main {
             ProcessBuilder pb = new ProcessBuilder(pc.command);
             pb.directory(new File(System.getProperty("user.dir")));
             
-            // First command: inherit stdin from shell
+            // First process: inherit stdin and stderr
             if(i == 0){
                 pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
-            }
-            
-            // Last command: handle output redirection or inherit stdout
-            if(i == segments.size() - 1){
-                ParsedCommand lastPc = new ParsedCommand(segments.get(i));
-                if(lastPc.outputFile != null){
-                    if(lastPc.appendOutput){
-                        pb.redirectOutput(ProcessBuilder.Redirect.appendTo(new File(lastPc.outputFile)));
-                    } else {
-                        pb.redirectOutput(new File(lastPc.outputFile));
-                    }
-                } else {
-                    pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
-                }
-                if(lastPc.errorFile != null){
-                    if(lastPc.appendError){
-                        pb.redirectError(ProcessBuilder.Redirect.appendTo(new File(lastPc.errorFile)));
-                    } else {
-                        pb.redirectError(new File(lastPc.errorFile));
-                    }
-                } else {
-                    pb.redirectError(ProcessBuilder.Redirect.INHERIT);
-                }
+                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
             } else {
-                // Middle commands: pipe stdout to next, inherit stderr
+                // Other processes: inherit stderr only
                 pb.redirectError(ProcessBuilder.Redirect.INHERIT);
             }
+            // All processes: default stdout/stdin (pipes)
             
             Process process = pb.start();
             processes.add(process);
         }
         
-        // Connect process streams
+        if(processes.isEmpty()) return;
+        
+        // Connect process streams with threads
+        ArrayList<Thread> ioThreads = new ArrayList<>();
+        
+        // Connect output of each process to input of next
         for(int i = 0; i < processes.size() - 1; i++){
             Process current = processes.get(i);
             Process next = processes.get(i + 1);
             
-            // Pipe stdout of current to stdin of next
             Thread pipeThread = new Thread(() -> {
                 try {
                     current.getInputStream().transferTo(next.getOutputStream());
@@ -142,12 +125,34 @@ public class Main {
                 } catch (Exception e) {}
             });
             pipeThread.start();
+            ioThreads.add(pipeThread);
         }
         
-        // Wait for all processes to complete (for foreground)
+        // Read final process output to stdout
+        if(!processes.isEmpty()){
+            Process lastProcess = processes.get(processes.size() - 1);
+            Thread outputThread = new Thread(() -> {
+                try {
+                    lastProcess.getInputStream().transferTo(System.out);
+                } catch (Exception e) {}
+            });
+            outputThread.start();
+            ioThreads.add(outputThread);
+        }
+        
+        // Wait for completion
         if(!background){
+            // Wait for all IO threads to complete
+            for(Thread t : ioThreads){
+                try {
+                    t.join();
+                } catch (InterruptedException e) {}
+            }
+            // Wait for all processes
             for(Process p : processes){
-                p.waitFor();
+                try {
+                    p.waitFor();
+                } catch (InterruptedException e) {}
             }
         }
     }
