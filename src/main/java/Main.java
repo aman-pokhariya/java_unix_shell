@@ -143,6 +143,16 @@ public class Main {
                 } else {
                     System.out.println(output);
                 }
+                
+                // Create error file even though echo doesn't produce stderr
+                if(pc.errorFile != null){
+                    try(FileWriter fw = new FileWriter(pc.errorFile);
+                        BufferedWriter bw = new BufferedWriter(fw)){
+                        // Write nothing - just create the file
+                    } catch (java.io.IOException e){
+                        System.out.println("Error creating error file: " + e.getMessage());
+                    }
+                }
             } else if(cmd.equals("cd")){
                 if(tokens.length < 2){
                     continue;
