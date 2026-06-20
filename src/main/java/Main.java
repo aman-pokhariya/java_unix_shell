@@ -244,6 +244,16 @@ public class Main {
                             pb.redirectError(ProcessBuilder.Redirect.to(errFile));
                         }
                     }
+
+                    // For background jobs, inherit any stdio streams that were not explicitly redirected
+                    if(pc.background){
+                        if(pc.outputFile == null){
+                            pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                        }
+                        if(pc.errorFile == null){
+                            pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                        }
+                    }
                     
                     Process process = pb.start();
                     
