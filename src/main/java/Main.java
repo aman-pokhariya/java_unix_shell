@@ -74,6 +74,7 @@ public class Main {
         String outputFile;
         String errorFile;
         boolean appendOutput = false;
+        boolean appendError = false;
 
         ParsedCommand(String[] tokens){
             ArrayList<String> cmdTokens = new ArrayList<>();
@@ -96,6 +97,13 @@ public class Main {
                 } else if(tokens[i].equals("2>")){
                     if(i + 1 < tokens.length){
                         this.errorFile = tokens[i + 1];
+                        this.appendError = false;
+                        i++;
+                    }
+                } else if(tokens[i].equals("2>>")){
+                    if(i + 1 < tokens.length){
+                        this.errorFile = tokens[i + 1];
+                        this.appendError = true;
                         i++;
                     }
                 } else {
@@ -154,7 +162,7 @@ public class Main {
                 
                 // Create error file even though echo doesn't produce stderr
                 if(pc.errorFile != null){
-                    try(FileWriter fw = new FileWriter(pc.errorFile);
+                    try(FileWriter fw = new FileWriter(pc.errorFile, pc.appendError);
                         BufferedWriter bw = new BufferedWriter(fw)){
                         // Write nothing - just create the file
                     } catch (java.io.IOException e){
@@ -218,7 +226,7 @@ public class Main {
                     Thread errThread = new Thread(() -> {
                         try {
                             OutputStream err = pc.errorFile != null ? 
-                                new FileOutputStream(pc.errorFile) : System.out;
+                                new FileOutputStream(pc.errorFile, pc.appendError) : System.out;
                             process.getErrorStream().transferTo(err);
                             if(pc.errorFile != null){
                                 err.close();
