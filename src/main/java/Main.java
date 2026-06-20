@@ -76,7 +76,7 @@ public class Main {
             this.outputFile = null;
 
             for(int i = 0; i < tokens.length; i++){
-                if(tokens[i].equals(">")){
+                if(tokens[i].equals(">") || tokens[i].equals("1>")){
                     if(i + 1 < tokens.length){
                         this.outputFile = tokens[i + 1];
                     }
