@@ -146,11 +146,34 @@ public class Main {
         }
     }
 
+    // Reap completed jobs and print Done lines (removes jobs from table)
+    public static void reapAndPrintDone(){
+        ArrayList<Job> snapshot = new ArrayList<>(jobs);
+        ArrayList<Job> toRemove = new ArrayList<>();
+        for(int i = 0; i < snapshot.size(); i++){
+            Job job = snapshot.get(i);
+            if(job.process.isAlive()) continue;
+            String marker;
+            if(i == snapshot.size() - 1) marker = "+";
+            else if(i == snapshot.size() - 2) marker = "-";
+            else marker = " ";
+            String statusField = String.format("%-24s", "Done");
+            String cmdStr = job.command;
+            if(cmdStr.endsWith(" &")) cmdStr = cmdStr.substring(0, cmdStr.length() - 2);
+            System.out.println("[" + job.jobNumber + "]" + marker + "  " + statusField + cmdStr);
+            toRemove.add(job);
+        }
+        for(Job r : toRemove){
+            jobs.remove(r);
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         // TODO: Uncomment the code below to pass the first stage
         Scanner sc = new Scanner(System.in);
 
         while(true){
+            reapAndPrintDone();
             System.out.print("$ ");
             String input = sc.nextLine();
             String[] tokens = tokenize(input);
@@ -230,40 +253,17 @@ public class Main {
                     System.out.println("cd: " + target + ": No such file or directory");
                 }
             } else if(cmd.equals("jobs")){
-                // List running background jobs
-                // Snapshot jobs to compute markers correctly and check statuses
-                ArrayList<Job> snapshot = new ArrayList<>(jobs);
-                ArrayList<Job> toRemove = new ArrayList<>();
-                for(int i = 0; i < snapshot.size(); i++){
-                    Job job = snapshot.get(i);
+                // Reap completed jobs first and print Done entries
+                reapAndPrintDone();
+                // Now list remaining running jobs
+                for(int i = 0; i < jobs.size(); i++){
+                    Job job = jobs.get(i);
                     String marker;
-                    if(i == snapshot.size() - 1) marker = "+";
-                    else if(i == snapshot.size() - 2) marker = "-";
+                    if(i == jobs.size() - 1) marker = "+";
+                    else if(i == jobs.size() - 2) marker = "-";
                     else marker = " ";
-
-                    boolean alive = job.process.isAlive();
-                    if(alive){
-                        String statusField = String.format("%-24s", "Running");
-                        System.out.println("[" + job.jobNumber + "]" + marker + "  " + statusField + job.command);
-                    } else {
-                        // process exited; report Done and schedule removal
-                        try {
-                            int exitCode = job.process.exitValue();
-                            String statusField = String.format("%-24s", "Done");
-                            String cmdStr = job.command;
-                            // remove trailing & if present
-                            if(cmdStr.endsWith(" &")) cmdStr = cmdStr.substring(0, cmdStr.length() - 2);
-                            System.out.println("[" + job.jobNumber + "]" + marker + "  " + statusField + cmdStr);
-                            toRemove.add(job);
-                        } catch (IllegalThreadStateException e) {
-                            // still running; shouldn't happen because isAlive was false, ignore
-                        }
-                    }
-                }
-
-                // Remove completed jobs
-                for(Job r : toRemove){
-                    jobs.remove(r);
+                    String statusField = String.format("%-24s", "Running");
+                    System.out.println("[" + job.jobNumber + "]" + marker + "  " + statusField + job.command);
                 }
             } else {
                 ParsedCommand pc = new ParsedCommand(tokens);
