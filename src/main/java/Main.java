@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.io.FileWriter;
 import java.io.BufferedWriter;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
 
 public class Main {
     public static File getExecutable(String cmd){
@@ -173,13 +175,35 @@ public class Main {
                     ProcessBuilder pb = new ProcessBuilder(pc.command);
                     pb.directory(new File(System.getProperty("user.dir")));
                     
-                    if(pc.outputFile != null){
-                        pb.redirectOutput(new File(pc.outputFile));
-                    }
-                    
                     Process process = pb.start();
-                    process.getInputStream().transferTo(System.out);
+                    
+                    // Handle stdout (redirect to file if needed)
+                    Thread outThread = new Thread(() -> {
+                        try {
+                            OutputStream out = pc.outputFile != null ? 
+                                new FileOutputStream(pc.outputFile) : System.out;
+                            process.getInputStream().transferTo(out);
+                            if(pc.outputFile != null){
+                                out.close();
+                            }
+                        } catch (Exception e) {}
+                    });
+                    
+                    // Handle stderr (always to stdout)
+                    Thread errThread = new Thread(() -> {
+                        try {
+                            process.getErrorStream().transferTo(System.out);
+                        } catch (Exception e) {}
+                    });
+                    
+                    outThread.start();
+                    errThread.start();
+                    
                     process.waitFor();
+                    try {
+                        outThread.join();
+                        errThread.join();
+                    } catch (InterruptedException e) {}
                 }else{
                     System.out.println(input + ": command not found");
                 }
