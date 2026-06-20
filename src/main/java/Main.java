@@ -266,7 +266,7 @@ public class Main {
                     String marker;
                     if(i == alive.size() - 1){
                         marker = "+";
-                    } else if(i == alive.size() - 2){
+                    } else if(alive.size() > 2 && i == alive.size() - 2){
                         marker = "-";
                     } else {
                         marker = " ";
