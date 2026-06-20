@@ -261,9 +261,7 @@ public class Main {
                 for(int i = 0; i < alive.size(); i++){
                     Job job = alive.get(i);
                     String marker;
-                    if(alive.size() == 1){
-                        marker = " ";
-                    } else if(i == alive.size() - 1){
+                    if(i == alive.size() - 1){
                         marker = "+";
                     } else if(i == alive.size() - 2){
                         marker = "-";
