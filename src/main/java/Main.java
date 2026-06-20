@@ -27,6 +27,14 @@ public class Main {
             if(quoteChar != 0){
                 if(c == quoteChar){
                     quoteChar = 0;
+                } else if(quoteChar == '"' && c == '\\' && i + 1 < input.length()){
+                    char next = input.charAt(i + 1);
+                    if(next == '"' || next == '\\'){
+                        current.append(next);
+                        i++;
+                    } else {
+                        current.append(c);
+                    }
                 } else {
                     current.append(c);
                 }
