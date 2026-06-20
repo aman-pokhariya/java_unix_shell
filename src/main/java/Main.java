@@ -178,7 +178,7 @@ public class Main {
         Scanner sc = new Scanner(System.in);
 
         while(true){
-            reapJobs(true);
+            reapJobs(false);
             System.out.print("$ ");
             String input = sc.nextLine();
             String[] tokens = tokenize(input);
