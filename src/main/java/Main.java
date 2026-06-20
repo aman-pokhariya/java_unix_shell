@@ -16,11 +16,13 @@ public class Main {
         long pid;
         String command;
         String status;
-        Job(int jobNumber, long pid, String command, String status){
+        Process process;
+        Job(int jobNumber, long pid, String command, String status, Process process){
             this.jobNumber = jobNumber;
             this.pid = pid;
             this.command = command;
             this.status = status;
+            this.process = process;
         }
     }
 
@@ -229,15 +231,39 @@ public class Main {
                 }
             } else if(cmd.equals("jobs")){
                 // List running background jobs
-                for(int i = 0; i < jobs.size(); i++){
-                    Job job = jobs.get(i);
-                    if(!"Running".equals(job.status)) continue;
+                // Snapshot jobs to compute markers correctly and check statuses
+                ArrayList<Job> snapshot = new ArrayList<>(jobs);
+                ArrayList<Job> toRemove = new ArrayList<>();
+                for(int i = 0; i < snapshot.size(); i++){
+                    Job job = snapshot.get(i);
                     String marker;
-                    if(i == jobs.size() - 1) marker = "+";
-                    else if(i == jobs.size() - 2) marker = "-";
+                    if(i == snapshot.size() - 1) marker = "+";
+                    else if(i == snapshot.size() - 2) marker = "-";
                     else marker = " ";
-                    String statusField = String.format("%-24s", job.status);
-                    System.out.println("[" + job.jobNumber + "]" + marker + "  " + statusField + job.command);
+
+                    boolean alive = job.process.isAlive();
+                    if(alive){
+                        String statusField = String.format("%-24s", "Running");
+                        System.out.println("[" + job.jobNumber + "]" + marker + "  " + statusField + job.command);
+                    } else {
+                        // process exited; report Done and schedule removal
+                        try {
+                            int exitCode = job.process.exitValue();
+                            String statusField = String.format("%-24s", "Done");
+                            String cmd = job.command;
+                            // remove trailing & if present
+                            if(cmd.endsWith(" &")) cmd = cmd.substring(0, cmd.length() - 2);
+                            System.out.println("[" + job.jobNumber + "]" + marker + "  " + statusField + cmd);
+                            toRemove.add(job);
+                        } catch (IllegalThreadStateException e) {
+                            // still running; shouldn't happen because isAlive was false, ignore
+                        }
+                    }
+                }
+
+                // Remove completed jobs
+                for(Job r : toRemove){
+                    jobs.remove(r);
                 }
             } else {
                 ParsedCommand pc = new ParsedCommand(tokens);
@@ -287,7 +313,7 @@ public class Main {
                         // build command string for jobs listing
                         String cmdStr = String.join(" ", pc.command);
                         if(!cmdStr.isEmpty()) cmdStr = cmdStr + " &";
-                        Job job = new Job(jobNumber, pid, cmdStr, "Running");
+                        Job job = new Job(jobNumber, pid, cmdStr, "Running", process);
                         jobs.add(job);
                         System.out.println("[" + jobNumber + "] " + pid);
                     } else {
